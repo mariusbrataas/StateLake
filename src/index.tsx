@@ -14,7 +14,8 @@ export type SetState<T> = (new_state: T | ((previous_state?: T) => T)) => T;
  * Outputs of overloaded methods
  */
 type ReturnOutputs<T> = {
-  getBranch: StateLake<T>;
+  ensureBranch: StateLake<T>;
+  getBranch: StateLake<T> | undefined;
   setState: SetState<T>;
   useBranch: StateLake<T>;
   useState: [T, SetState<T>];
@@ -152,6 +153,50 @@ interface Overloader<T, Return extends ReturnKeys> {
       CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5]>, K6>
     ]
   ): GetReturn<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6]>, Return>;
+  f<
+    K0 extends Keys<T>,
+    K1 extends Keys<EnsurePath<T, [K0]>>,
+    K2 extends Keys<EnsurePath<T, [K0, K1]>>,
+    K3 extends Keys<EnsurePath<T, [K0, K1, K2]>>,
+    K4 extends Keys<EnsurePath<T, [K0, K1, K2, K3]>>,
+    K5 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4]>>,
+    K6 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4, K5]>>,
+    K7 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6]>>
+  >(
+    ...key: [
+      CheckPrimitives<T, K0>,
+      CheckPrimitives<EnsurePath<T, [K0]>, K1>,
+      CheckPrimitives<EnsurePath<T, [K0, K1]>, K2>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2]>, K3>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3]>, K4>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4]>, K5>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5]>, K6>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6]>, K7>
+    ]
+  ): GetReturn<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6, K7]>, Return>;
+  f<
+    K0 extends Keys<T>,
+    K1 extends Keys<EnsurePath<T, [K0]>>,
+    K2 extends Keys<EnsurePath<T, [K0, K1]>>,
+    K3 extends Keys<EnsurePath<T, [K0, K1, K2]>>,
+    K4 extends Keys<EnsurePath<T, [K0, K1, K2, K3]>>,
+    K5 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4]>>,
+    K6 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4, K5]>>,
+    K7 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6]>>,
+    K8 extends Keys<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6, K7]>>
+  >(
+    ...key: [
+      CheckPrimitives<T, K0>,
+      CheckPrimitives<EnsurePath<T, [K0]>, K1>,
+      CheckPrimitives<EnsurePath<T, [K0, K1]>, K2>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2]>, K3>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3]>, K4>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4]>, K5>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5]>, K6>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6]>, K7>,
+      CheckPrimitives<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6, K7]>, K8>
+    ]
+  ): GetReturn<EnsurePath<T, [K0, K1, K2, K3, K4, K5, K6, K7, K8]>, Return>;
 }
 
 /**
@@ -203,9 +248,128 @@ type MapBranchProps<T, Props> = {
 } & Omit<Props, keyof MapProps<T>>;
 
 /**
- * StateLake class
+ * Unsubscribe function
+ */
+type Unsubscribe = () => void;
+
+/**
+ * # StateLake
+ *
+ * ## A State Management Tool for React Applications.
+ *
+ * StateLake provides a hierarchical state management solution designed to simplify
+ * the process of state management in React applications. It allows for the creation of
+ * shallow states, and deeply nested state trees, where state can be efficiently shared and
+ * managed across different components without the need for prop drilling or context hell.
+ *
+ * Note: StateLake is designed to be flexible and scalable, making it suitable for
+ * managing state in small to large React applications.
+ *
+ * ### Features:
+ * - **Hierarchical State Management:** Organize your application's state in a tree-like
+ *   structure, enabling more intuitive state sharing and isolation.
+ * - **Efficient Updates:** StateLake ensures that only components connected to the relevant
+ *   parts of the state tree re-render.
+ * - **Easy Integration:** Works seamlessly with React components, hooks, and functional
+ *   programming patterns.
+ *
+ * ### Main Methods:
+ * - `setState("path")(newState)`: Updates the state at the specified path.
+ * - `useState("path")`: Connects a React component to the state at the specified path,
+ *   similar to React's useState.
+ * - `useBranch("path")`: Returns a memoized reference to the branch at the given path,
+ *   automatically updating if the path changes.
+ * - `delete()`: Detaches the current branch from the state tree, allowing for cleanup.
+ *
+ * Usage examples:
+ * ```typescript
+ * // Creating a new StateLake instance with initial state:
+ * const initialState = { user: { name: "John Doe", age: 30 } };
+ * const store = new StateLake(initialState);
+ *
+ * // Accessing state:
+ * const userName = store.use("user", "name"); // Accessing state (reactive, can only be used within a component)
+ * const userName = store.state.user.name; // Accessing state directly
+ *
+ * // Setting state
+ * const setUserName = store.setState("user", "name"); // Function for setting user name
+ * setUserName("Jane Doe"); // Set user name
+ * store.setState("user", "name")("Jane Doe"); // A shorthand for setting user name
+ *
+ * // Another way to set state.
+ * // Note how the rest of the user data is required here. That's because we're changing the state higher up in the store
+ * const setUser = store.setState("user"); // Function to set user data
+ * setUser({ name: "Jane Doe", age: store.state.user.age }); // Setting user data
+ *
+ * // While updating state we can also access the previous state:
+ * setUser(previousUserState => ({ name: "Jane Doe", age: previousUserState.age }));
+ *
+ * // Utilizing StateLake with components:
+ * function UserProfile() {
+ *   const [user, setUser] = store.useState("user");
+ *   return (
+ *     <div>
+ *       <p>Name: {user.name}</p>
+ *       <p>Age: {user.age}</p>
+ *       <button onClick={() => setUser({ name: user.name, age: user.age + 1 })}>
+ *         Increment Age
+ *       </button>
+ *     </div>
+ *   )
+ * }
+ *
+ * // Another way of creating the same component:
+ * function UserProfile() {
+ *   const name = store.use("user", "name");
+ *   const [age, setAge] = store.useState("user", "age");
+ *   return (
+ *     <div>
+ *       <p>Name: {name}</p>
+ *       <p>Age: {age}</p>
+ *       <button onClick={() => setAge(previousState => previousState + 1)}>
+ *         Increment Age
+ *       </button>
+ *     </div>
+ *   )
+ * }
+ *
+ * // We can also get states from the user "branch" like this:
+ * function UserProfile() {
+ *   const userBranch = store.useBranch("user"); // StateLake<{ user: string; age: number }>
+ *
+ *   const name = userBranch.use("name");
+ *   const [age, setAge] = userBranch.useState("user", "age");
+ *
+ *   return (
+ *     <div>
+ *       <p>Name: {name}</p>
+ *       <p>Age: {age}</p>
+ *       <button onClick={() => setAge(previousState => previousState + 1)}>
+ *         Increment Age
+ *       </button>
+ *     </div>
+ *   )
+ * }
+ * ```
  */
 export class StateLake<T = any> {
+  /**
+   * Get an existing branch.
+   *
+   * Recursively propagates through the branch tree to retrieve the branch
+   * at the given path. Returns `undefined` if the branch does not already exist.
+   */
+  private static getBranch<T>(
+    branch: StateLake<T> | undefined,
+    path: string[]
+  ): StateLake | undefined {
+    if (!branch) return undefined;
+    const prop = path[0] as keyof T | undefined;
+    return prop === undefined
+      ? branch
+      : StateLake.getBranch(branch.branches[prop], path.slice(1));
+  }
+
   /**
    * Ensure branch exists.
    *
@@ -237,9 +401,8 @@ export class StateLake<T = any> {
     // Set current state
     branch.current_state = new_state;
 
-    // Trigger hooks
-    const count = counter();
-    branch.hooks.forEach(hook => hook(count));
+    // Trigger listeners
+    branch.listeners.forEach(listener => listener(new_state));
   }
 
   /**
@@ -356,17 +519,15 @@ export class StateLake<T = any> {
    */
   private static useStateHandler<T>(branch: StateLake<T>) {
     // Create hook
-    const setState = useState(counter)[1];
+    const setState = useState(branch.state)[1];
 
     // Register hook
     useEffect(() => {
       // Attach hook
-      branch.hooks.push(setState);
+      const unsubscribe = branch.onChange(setState);
 
       // Detach hook on component unmount
-      return function () {
-        branch.hooks = branch.hooks.filter(test => test !== setState);
-      };
+      return unsubscribe;
     }, [branch.id, setState]);
 
     // Return
@@ -432,7 +593,7 @@ export class StateLake<T = any> {
         <>
           {selectedKeys.map((key: any, idx) => (
             <StateLake.MappedBranch
-              key={`${identifier}_${key}_${parent.getBranch(key).id}`}
+              key={`${identifier}_${key}_${parent.ensureBranch(key).id}`}
               idx={idx}
               id={key}
               parent={parent}
@@ -460,7 +621,7 @@ export class StateLake<T = any> {
   /**
    * A list containing all hooks connected to this branch.
    */
-  private hooks: ((state: number) => void)[] = [];
+  private listeners: ((state: T) => void)[] = [];
 
   /**
    * References to all sub-branches of this branch.
@@ -517,9 +678,7 @@ export class StateLake<T = any> {
   /**
    * Reference to the StateLake-object at the top of the store.
    */
-  get top(): StateLake<any> {
-    return this.parent?.top || this;
-  }
+  readonly top: StateLake<any> = this.parent?.top || this;
 
   /**
    * Full path from the top of the store to this branch.
@@ -536,6 +695,19 @@ export class StateLake<T = any> {
   get keys(): string[] {
     return this.state ? Object.keys(this.state) : [];
   }
+
+  /**
+   * Registers a listener function to be called whenever the state changes.
+   *
+   * @param listener - The listener function to be called when the state changes.
+   * @returns A function that can be called to unregister the listener.
+   */
+  onChange = (listener: (state: T) => void): Unsubscribe => {
+    this.listeners.push(listener);
+    return () => {
+      this.listeners = this.listeners.filter(test => test !== listener);
+    };
+  };
 
   /**
    * Update state
@@ -555,16 +727,69 @@ export class StateLake<T = any> {
   };
 
   /**
-   * Get branch.
+   * Get branch at a given path relative to `this` branch.
    *
-   * Returns a reference to a branch at the given path.
+   * The branch will be created if it does not already exist.
+   *
+   * This is not a memoized reference, and thus it will be recalculated every
+   * time this function is called.
+   *
+   * @param {String} path Relative path of branch
+   */
+  ensureBranch: Overload<T, 'ensureBranch'> = (...path: string[]) =>
+    StateLake.ensureBranch(this, path);
+
+  /**
+   * Get branch at a given path relative to the `top` branch.
+   * The branch will be created if it does not already exist.
+   *
+   * Note that the type of this branch can not be automatically inferred.
+   * If you know the type of the branch, you can specify it like this:
+   * ```typescript
+   * // This will return an object of type StateLake<MyType>
+   * branch.ensureBranchAtPath<MyType>("path", "to", "branch");
+   * ```
+   *
+   * This is not a memoized reference, and thus it will be recalculated every
+   * time this function is called.
+   *
+   * @param {String} path Absolute path of branch
+   */
+  ensureBranchAtPath = <K extends any = any>(...path: string[]) =>
+    (this.top.ensureBranch as (...path: string[]) => StateLake<K>)(...path);
+
+  /**
+   * Get branch at a given path relative to `this` branch.
+   * Returns `undefined` if the branch does not already exist.
+   *
    * This is not a memoized reference, and thus it will be recalculated every
    * time this function is called.
    *
    * @param {String} path Relative path of branch
    */
   getBranch: Overload<T, 'getBranch'> = (...path: string[]) =>
-    StateLake.ensureBranch(this, path);
+    StateLake.getBranch(this, path);
+
+  /**
+   * Get branch at a given path relative to the `top` branch.
+   * The branch will be created if it does not already exist.
+   *
+   * Note that the type of this branch can not be automatically inferred.
+   * If you know the type of the branch, you can specify it like this:
+   * ```typescript
+   * // This will return an object of type StateLake<MyType> | undefined
+   * branch.getBranchAtPath<MyType>("path", "to", "branch");
+   * ```
+   *
+   * This is not a memoized reference, and thus it will be recalculated every
+   * time this function is called.
+   *
+   * @param {String} path Absolute path of branch
+   */
+  getBranchAtPath = <K extends any = any>(...path: string[]) =>
+    (this.top.getBranch as (...path: string[]) => StateLake<K> | undefined)(
+      ...path
+    );
 
   /**
    * Set state.
@@ -592,26 +817,49 @@ export class StateLake<T = any> {
     StateLake.ensureBranch(this, path).updateState;
 
   /**
-   * Use branch.
+   * `useBranch` provides a memoized reference to a specific branch of the state tree, identified by the given path.
+   * This reference will automatically update if the specified path changes, ensuring that the component always interacts
+   * with the correct piece of state. This method is ideal for components that need to interact with a specific part of the state
+   * tree without causing unnecessary re-renders for changes in unrelated parts of the state.
    *
-   * Return a memoized reference to the branch at the given path.
-   * The reference will automatically update if the path is changed.
+   * @param {...String} path - A sequence of keys (variadic parameters) representing the path to the desired branch in the state tree.
    *
-   * @param {String} path Relative path of branch
+   * @returns {StateLake} - A memoized `StateLake` instance corresponding to the branch at the specified path.
+   *
+   * @example
+   * ```typescript
+   * function UserProfileComponent() {
+   *   const userProfileBranch = store.useBranch('user', 'profile');
+   *   // Now you can use userProfileBranch to get or set the user's profile state.
+   * }
+   * ```
    */
   useBranch: Overload<T, 'useBranch'> = (...path: string[]) =>
     useMemo(() => StateLake.ensureBranch(this, path), [this.id, ...path]);
 
   /**
-   * Use state.
+   * `store.useState` works similarly to React's `useState` hook but is tailored for use with StateLake. It allows components to
+   * connect to a shared piece of state, enabling multiple components to react to changes in this state simultaneously.
+   * This hook ensures that any update to the state will automatically trigger a re-render of all connected components,
+   * keeping the UI in sync with the application's state.
    *
-   * Works similarly to `React.useState`, but allows many different components
-   * to connect to a shared state. This state will also be accessible from anywhere else in the store.
+   * @param {...String} path - A sequence of keys (variadic parameters) representing the path to the part of the state to connect to.
    *
-   * @param {String} path Relative path of branch
+   * @returns {[any, Function]} - Returns a stateful value and a function to update it. The stateful value is the current state
+   * at the specified path, and the function can be used to update this part of the state.
    *
    * @example
-   * const [car, setCar] = store.useState("car");
+   * ```typescript
+   * function CounterComponent() {
+   *   const [count, setCount] = store.useState('counter');
+   *   return (
+   *     <div>
+   *       <p>{count}</p>
+   *       <button onClick={() => setCount(count + 1)}>Increment</button>
+   *     </div>
+   *   );
+   * }
+   * ```
    */
   useState: Overload<T, 'useState'> = (...path: string[]) =>
     StateLake.useStateHandler(
@@ -619,20 +867,35 @@ export class StateLake<T = any> {
     );
 
   /**
-   * Shorthand for `const state = store.useState("my","path")[0];`
+   * `use` is a shorthand method that returns only the stateful value from `useState`, omitting the setter function.
+   * It's useful for components that only need to read the state without modifying it, reducing boilerplate when
+   * accessing state values. This method is meant for enhancing readability and keeping component code concise.
    *
-   * @param {String} path Relative path of branch
+   * @param {...String} path - A sequence of keys (variadic parameters) representing the path to the part of the state to read.
+   *
+   * @returns {any} - The current state at the specified path.
+   *
+   * @example
+   * ```typescript
+   * function DisplayNameComponent() {
+   *   const name = store.use('user', 'name');
+   *   return <p>Name: {name}</p>;
+   * }
+   * ```
    */
   use: Overload<T, 'use'> = (...path: string[]) =>
     this.useState(...(path as EmptyPath))[0] as any;
 
   /**
-   * Use effect
+   * `useEffect` creates a side effect that will run when the state at the specified path changes. This hook is
+   * designed to integrate StateLake's reactive state changes with React's effect pattern, allowing developers to
+   * perform side effects in response to state updates. It is especially useful for handling asynchronous operations,
+   * subscriptions, or any actions that should occur in response to state changes.
    *
-   * Create an effect that will be triggered by changes to the state of the
-   * branch at the given path.
+   * @param {...String} path - A sequence of keys (variadic parameters) representing the path to the part of the state to monitor for changes.
    *
-   * @param {String} path Relative path of branch
+   * @returns {Function} - Returns a function that accepts a callback. This callback should contain the effect logic and optionally return a cleanup function.
+   * The effect logic will be executed whenever the specified part of the state changes.
    */
   useEffect: Overload<T, 'useEffect'> = (...path: string[]) => {
     // Current state
@@ -647,11 +910,12 @@ export class StateLake<T = any> {
   };
 
   /**
-   * Use keys.
+   * `useKeys` is a hook that returns the keys of the current state object at the specified path, along with the state itself and a setter function.
+   * This hook is particularly useful for scenarios where you need to dynamically access the keys of a part of your state, for instance, when rendering
+   * lists or managing dynamic forms. The keys are returned in an array and are memoized to prevent unnecessary re-renders. The state and setter function
+   * are provided for convenience, allowing easy access and modification of the state at the same path.
    *
-   * Returns the current keys and state at the given path
-   *
-   * @param {String} path Relative path of branch
+   * @param {...String} path - A sequence of keys (variadic parameters) representing the path to the part of the state whose keys you want to access.
    */
   useKeys: Overload<T, 'useKeys'> = (...path: string[]) => {
     // Current state
@@ -665,8 +929,50 @@ export class StateLake<T = any> {
   };
 
   /**
-   * Efficiently map all sub-branches of this branch, and pass the corresponding
-   * branches to the given component.
+   * Efficiently maps all sub-branches of a specified branch (or the entire state if no path is specified),
+   * and passes the corresponding branch information to the given component. This method is particularly
+   * useful for rendering lists or sets of components that correspond to items in your state, allowing for
+   * dynamic and reactive UI updates based on the state structure.
+   *
+   * **NB!** Should be used with "Record"-states. For example `Record<string, MyState>` or `Record<string, { name: string; age: string }>`
+   *
+   * ```typescript
+   * // Render a list of people in the store
+   * function PeopleList() {
+   *   const peopleBranch = store.useBranch('people');
+   *   return <peopleBranch.Map Component={PersonItem} />;
+   * }
+   *
+   * // Render a single person
+   * function PersonItem({ branch }: { branch: StateLake<Person> }) {
+   *   const name = branch.use('name');
+   *   const [age, setAge] = branch.useState('age');
+   *   return (
+   *     <div>
+   *       <p>Name: {name}</p>
+   *       <p>Age: {age}</p>
+   *       <button onClick={() => setAge(previousState => previousState + 1)}>
+   *         Increment age
+   *       </button>
+   *     </div>
+   *   );
+   * }
+   *
+   * // Creating a new StateLake instance with an initial state
+   * const store = new StateLake<{
+   *   people: { [personUid: string]: Person }; // Same as `Record<string, Person>`
+   * }>({
+   *   people: {
+   *     personOne: { name: 'John Doe', age: 30 },
+   *     personTwo: { name: 'Jane Doe', age: 30 }
+   *   }
+   * });
+   *
+   * interface Person {
+   *   name: string;
+   *   age: number;
+   * }
+   * ```
    */
   Map = <
     K extends Path extends keyof T ? T[Path] : T,
